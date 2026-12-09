@@ -187,6 +187,8 @@
   : Harmonize a Raster to a Template Grid
 - [`wapor_init_monitoring_db()`](https://almutaz9000.github.io/Rwapor/reference/wapor_init_monitoring_db.md)
   : Initialize a DuckDB database for farm monitoring
+- [`wapor_is_dekad_total()`](https://almutaz9000.github.io/Rwapor/reference/wapor_is_dekad_total.md)
+  : Test whether metadata describes dekad totals
 - [`wapor_is_favorite()`](https://almutaz9000.github.io/Rwapor/reference/wapor_is_favorite.md)
   : Check if a Path is Favorited
 - [`wapor_is_seasonally_summable()`](https://almutaz9000.github.io/Rwapor/reference/wapor_is_seasonally_summable.md)
@@ -203,6 +205,8 @@
   : Load a Season Raster (Start or End)
 - [`wapor_map()`](https://almutaz9000.github.io/Rwapor/reference/wapor_map.md)
   : Download and Save a Raster Map
+- [`wapor_normalise_units()`](https://almutaz9000.github.io/Rwapor/reference/wapor_normalise_units.md)
+  : Normalise WOIS units and temporal basis
 - [`wapor_ordered_indicator_steps()`](https://almutaz9000.github.io/Rwapor/reference/wapor_ordered_indicator_steps.md)
   : Order indicator steps by declared dependencies
 - [`wapor_parse_region()`](https://almutaz9000.github.io/Rwapor/reference/wapor_parse_region.md)
@@ -231,6 +235,8 @@
   : Pre-Flight Analysis Validation
 - [`wapor_rasterize_mask()`](https://almutaz9000.github.io/Rwapor/reference/wapor_rasterize_mask.md)
   : Rasterize Polygons to a Mask on a Template Grid
+- [`wapor_read_metadata()`](https://almutaz9000.github.io/Rwapor/reference/wapor_read_metadata.md)
+  : Read WOIS raster metadata
 - [`wapor_register_indicator_step()`](https://almutaz9000.github.io/Rwapor/reference/wapor_register_indicator_step.md)
   : Register an Indicator Step
 - [`wapor_relative_et_stack()`](https://almutaz9000.github.io/Rwapor/reference/wapor_relative_et_stack.md)
@@ -269,10 +275,14 @@
   : Get Variable Metadata
 - [`wapor_vector_to_season_rasters()`](https://almutaz9000.github.io/Rwapor/reference/wapor_vector_to_season_rasters.md)
   : Generate Seasonal Timing Rasters from Vector and CSV
+- [`wapor_wois_indicator_id()`](https://almutaz9000.github.io/Rwapor/reference/wapor_wois_indicator_id.md)
+  : Resolve WOIS indicator identifiers
 - [`wapor_write_cog()`](https://almutaz9000.github.io/Rwapor/reference/wapor_write_cog.md)
   : Write a Cloud-Optimized GeoTIFF
 - [`wapor_write_l3_mosaic()`](https://almutaz9000.github.io/Rwapor/reference/wapor_write_l3_mosaic.md)
   : Write an L3 mosaic and coverage manifest
+- [`wapor_write_wois_tags()`](https://almutaz9000.github.io/Rwapor/reference/wapor_write_wois_tags.md)
+  : Add WOIS tags to a raster
 - [`wapor_zonal_stats()`](https://almutaz9000.github.io/Rwapor/reference/wapor_zonal_stats.md)
   : Zonal Statistics for Any Polygons on Any WaPOR Raster
 - [`wapor_zonal_wide()`](https://almutaz9000.github.io/Rwapor/reference/wapor_zonal_wide.md)

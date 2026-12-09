@@ -118,6 +118,7 @@
 <url><loc>https://almutaz9000.github.io/Rwapor/reference/wapor_harmonize_mask.html</loc></url>
 <url><loc>https://almutaz9000.github.io/Rwapor/reference/wapor_harmonize_raster.html</loc></url>
 <url><loc>https://almutaz9000.github.io/Rwapor/reference/wapor_init_monitoring_db.html</loc></url>
+<url><loc>https://almutaz9000.github.io/Rwapor/reference/wapor_is_dekad_total.html</loc></url>
 <url><loc>https://almutaz9000.github.io/Rwapor/reference/wapor_is_favorite.html</loc></url>
 <url><loc>https://almutaz9000.github.io/Rwapor/reference/wapor_is_seasonal_raster_path.html</loc></url>
 <url><loc>https://almutaz9000.github.io/Rwapor/reference/wapor_is_seasonally_summable.html</loc></url>
@@ -147,6 +148,7 @@
 <url><loc>https://almutaz9000.github.io/Rwapor/reference/wapor_math_rainfall_surplus.html</loc></url>
 <url><loc>https://almutaz9000.github.io/Rwapor/reference/wapor_math_yield_from_npp.html</loc></url>
 <url><loc>https://almutaz9000.github.io/Rwapor/reference/wapor_math_zonal_mean_by_class.html</loc></url>
+<url><loc>https://almutaz9000.github.io/Rwapor/reference/wapor_normalise_units.html</loc></url>
 <url><loc>https://almutaz9000.github.io/Rwapor/reference/wapor_normalize_analysis_indicators.html</loc></url>
 <url><loc>https://almutaz9000.github.io/Rwapor/reference/wapor_ordered_indicator_steps.html</loc></url>
 <url><loc>https://almutaz9000.github.io/Rwapor/reference/wapor_parse_batch_periods.html</loc></url>
@@ -165,6 +167,7 @@
 <url><loc>https://almutaz9000.github.io/Rwapor/reference/wapor_preflight_check.html</loc></url>
 <url><loc>https://almutaz9000.github.io/Rwapor/reference/wapor_raster_from_blob.html</loc></url>
 <url><loc>https://almutaz9000.github.io/Rwapor/reference/wapor_rasterize_mask.html</loc></url>
+<url><loc>https://almutaz9000.github.io/Rwapor/reference/wapor_read_metadata.html</loc></url>
 <url><loc>https://almutaz9000.github.io/Rwapor/reference/wapor_recalculate_stats_from_rasters.html</loc></url>
 <url><loc>https://almutaz9000.github.io/Rwapor/reference/wapor_register_indicator_step.html</loc></url>
 <url><loc>https://almutaz9000.github.io/Rwapor/reference/wapor_relative_et_stack.html</loc></url>
@@ -200,8 +203,10 @@
 <url><loc>https://almutaz9000.github.io/Rwapor/reference/wapor_vis_overlay_ready.html</loc></url>
 <url><loc>https://almutaz9000.github.io/Rwapor/reference/wapor_visualisation_raster_choices.html</loc></url>
 <url><loc>https://almutaz9000.github.io/Rwapor/reference/wapor_weighted_class_mean.html</loc></url>
+<url><loc>https://almutaz9000.github.io/Rwapor/reference/wapor_wois_indicator_id.html</loc></url>
 <url><loc>https://almutaz9000.github.io/Rwapor/reference/wapor_write_cog.html</loc></url>
 <url><loc>https://almutaz9000.github.io/Rwapor/reference/wapor_write_l3_mosaic.html</loc></url>
+<url><loc>https://almutaz9000.github.io/Rwapor/reference/wapor_write_wois_tags.html</loc></url>
 <url><loc>https://almutaz9000.github.io/Rwapor/reference/wapor_zonal_stats.html</loc></url>
 <url><loc>https://almutaz9000.github.io/Rwapor/reference/wapor_zonal_wide.html</loc></url>
 <url><loc>https://almutaz9000.github.io/Rwapor/reference/write_raster_cog.html</loc></url>

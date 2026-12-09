@@ -32,8 +32,9 @@ wapor_extract_agera5_climate(
   Method to derive minimum relative humidity:
 
   - `"hourly_rh"` (default): Uses midday/afternoon AgERA5 relative
-    humidity (`AGERA5-RH12-E` and `AGERA5-RH15-E`, converted to
-    percentage 0-100%).
+    humidity (`AGERA5-RH12-E` and `AGERA5-RH15-E`, served in percent
+    0-100%; the lower of the two is used, and 0-1 fractions are rescaled
+    automatically).
 
   - `"tmin_tmax"`: Approximates RHmin from daily minimum and maximum
     temperatures (`AGERA5-TMIN-E` and `AGERA5-TMAX-E`) using the Tetens

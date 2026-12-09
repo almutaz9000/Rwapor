@@ -50,17 +50,43 @@ updated:
 
 ## Details
 
-Conversion factors:
+**Layer time semantics.** WaPOR and AgERA5 `-E` (daily) and `-D`
+(dekadal) layers are daily rates in `mm/day` (a `-D` pixel is the
+*average daily* value within the dekad), `-M` layers are monthly totals
+in `mm/month` and `-A` layers are annual totals in `mm/year`. A dekad
+total is therefore `rate x number_of_days`, the dekads of a month sum to
+the monthly total, and the months of a year sum to the annual total.
 
-- day -\> dekad: multiply by number_of_days
+Conversion factors (`number_of_days` is the length of the *source*
+period):
 
-- day -\> month: multiply by days in month
+- day -\> dekad: multiply by `number_of_days` (8-11 days)
 
-- day -\> year: multiply by 365
+- day -\> month: multiply by the days in the month
 
-- dekad -\> month: multiply by 3
+- day -\> year: multiply by 365 (366 in a leap year)
 
-- month -\> year: multiply by 12
+- dekad -\> day: divide by `number_of_days`
+
+- dekad -\> month: multiply by `days_in_month / number_of_days`, i.e.
+  the dekad's rate extrapolated over the real month length (this equals
+  3 only for a 10-day dekad in a 30-day month)
+
+- dekad -\> year: multiply by `days_in_year / number_of_days`
+
+- month -\> day: divide by the days in the month
+
+- month -\> dekad: multiply by 1/3 (a month always has three dekads)
+
+- month -\> year: multiply by 12 (nominal twelve equal months)
+
+- year -\> day: divide by 365 (366 in a leap year)
+
+- year -\> month: multiply by 1/12; year -\> dekad: multiply by 1/36
+
+`dekad -> month` extrapolates one dekad's rate, whereas `month -> dekad`
+gives the mean dekad of the month, so the two are not inverses of each
+other.
 
 ## Examples
 

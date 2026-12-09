@@ -80,7 +80,9 @@ wapor_zonal_stats(
   fraction from
   [`wapor_harmonize_mask()`](https://almutaz9000.github.io/Rwapor/reference/wapor_harmonize_mask.md).
   Prefer it to a hard mask at Level 1 and Level 2, where most pixels are
-  mixed.
+  mixed. A weight raster on a different grid is resampled to the data
+  grid: by block mean (`"average"`, the exact area fraction) when it is
+  finer than the data, otherwise bilinear.
 
 - dissolve:
 

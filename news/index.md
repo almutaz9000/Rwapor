@@ -1,5 +1,111 @@
 # Changelog
 
+## Rwapor 1.0.7 (development)
+
+### Performance and memory
+
+- **Parallel tiled runs now count each worker’s own memory.** Every
+  `future` worker is a full R process with terra loaded (about 450 MB
+  measured), which the planner ignored, so 4 workers on a 1500 x 1500,
+  18-dekad job planned 128 MB each but used about 590 MB each (2.9 GB in
+  total). With the default (free-RAM) budget the baseline now comes off
+  the shared allowance before it is split, a worker never gets less than
+  64 MB, and the planner warns when the requested workers cannot fit in
+  free RAM. Tune with `options(Rwapor.worker_baseline_mb)`. An explicit
+  `Rwapor.memory_budget_mb` is split exactly as before.
+- `inst/bench/large_raster_benchmark.R` tags its synthetic rasters as
+  `mm/day`; it had stopped running since unitless rasters became an
+  error.
+
+### Accuracy fixes (results change)
+
+- **AgERA5 dekadal layers (`AGERA5-ET0-D`, `AGERA5-PF-D`) were
+  mislabelled `mm/dekad`.** The FAO catalog and the pixel values show
+  they are *average daily rates* in `mm/day`, exactly like the WaPOR
+  `-D` layers (January 2023, Nile Delta: dekad rates of 2.2, 2.6 and 3.1
+  mm/day, which times 10, 10 and 11 days gives the 81.5 mm of the `-M`
+  layer). The package therefore never multiplied them by the days in the
+  dekad, so dekadal totals and seasonal sums built from these two
+  variables were about 10x too low. They are now treated like every
+  other `-D` layer:
+  [`wapor_ts()`](https://almutaz9000.github.io/Rwapor/reference/wapor_ts.md)/[`wapor_map()`](https://almutaz9000.github.io/Rwapor/reference/wapor_map.md)
+  convert them to per-dekad totals by default and seasonal sums weight
+  them by the days of overlap. Re-run any analysis that used
+  `AGERA5-ET0-D` or `AGERA5-PF-D`.
+- **`wapor_extract_agera5_climate(method_rh = "hourly_rh")` returned
+  100% relative humidity on every day.** The `AGERA5-RH*-E` layers are
+  served in percent (0-100; 41-52 over the Nile Delta in January 2023),
+  but the code treated them as 0-1 fractions, multiplied by 100 and
+  clamped to 100. This fed a constant RHmin of 100% into the FAO-56
+  climate adjustment of Kc, pushing `Kc,mid` down instead of up for dry
+  air. The layers are now read as percent (0-1 fractions are still
+  detected and rescaled) and `AGERA5_VARS` lists them as `%`. Kc values
+  from
+  [`wapor_adjust_crop_params_agera5()`](https://almutaz9000.github.io/Rwapor/reference/wapor_adjust_crop_params_agera5.md)
+  computed with `method_rh = "hourly_rh"` should be recomputed.
+- **Green/blue water in the registry path no longer degrades silently.**
+  The `peff_green_blue` step now computes monthly AETI whenever
+  `green_water`, `blue_water` or `rainfall_surplus` is requested
+  (previously only with `agg_aeti`, so those runs quietly fell back to
+  splitting seasonal totals, which overstates green water). If it still
+  has to use the seasonal split it warns, and it warns when an indicator
+  cannot be computed at all instead of returning nothing.
+- [`wapor_read_metadata()`](https://almutaz9000.github.io/Rwapor/reference/wapor_read_metadata.md)
+  no longer aborts on units outside the WOIS vocabulary (third-party
+  producers). It warns, keeps the raw unit string and the declared
+  `temporal_unit`, so time-slice handling still honours the tag instead
+  of discarding all tags.
+  [`wapor_normalise_units()`](https://almutaz9000.github.io/Rwapor/reference/wapor_normalise_units.md)
+  stays strict and now signals a classed `wapor_unknown_units` error.
+  Conflicting units/temporal unit remain errors.
+- **Seasonal totals from pre-converted dekad-total files were overstated
+  when the analysis window clipped a dekad.** Files saved as `mm/dekad`
+  (the
+  [`wapor_map()`](https://almutaz9000.github.io/Rwapor/reference/wapor_map.md)
+  default, or WOIS `dekad` tags) hold the full dekad, but were weighted
+  against the clipped length, so a window starting on 5 January counted
+  the whole first dekad (10 days) instead of 6. In a worked example the
+  total was 62 mm against the true 42 mm (+48%). The multiplier is now
+  `clipped days / full dekad days`. Dekad-aligned windows (multiplier 1)
+  and raw daily-rate layers were already correct and are unchanged.
+- `wapor_zonal_stats(weights = )`: a weight raster finer than the data
+  grid is now resampled by block mean (exact area fraction) instead of
+  bilinear, which only samples the nearest cells. On a synthetic
+  30%-cover field this removed a 0.2 mm bias in a weighted mean (49.91
+  vs the exact 50.11). Coarser or equal-resolution weights are
+  unchanged. Added nodata edge-case tests (sentinel `-9999` is masked
+  before scale/offset, NA round-trip, sentinel class codes).
+- The USDA-SCS effective-precipitation formula now has a single
+  raster/numeric implementation (`.wapor_usda_peff()`), replacing three
+  copies. Results are unchanged.
+- [`wapor_convert_units()`](https://almutaz9000.github.io/Rwapor/reference/wapor_convert_units.md):
+  `dekad -> month` now extrapolates the dekad’s rate over the real month
+  length (`days_in_month / number_of_days`) instead of a flat 3, which
+  implied a 33-day month for an 11-day dekad. `year -> dekad` is now
+  1/36; it was 1 for an annual row. The factors are documented per
+  level, and tests check that dekads sum to the month and months sum to
+  the year for daily, dekadal, monthly and annual layers.
+- Rasters with neither WOIS tags nor units now raise an error instead of
+  silently assuming daily rates (which is about 10x wrong if the raster
+  is already a dekad total). Control this with
+  `options(rwapor.unitless_policy = "error" | "warn" | "assume_daily")`;
+  the old `rwapor.warn_unitless = FALSE` still maps to `"assume_daily"`.
+- The FAO-56 stage-length scaling for seasons shorter than the standard
+  crop stages now lives in one internal helper shared by the Kc
+  builders. `kc_adjust` now falls back to a proportional split when
+  rounding would overshoot the season, as the other builders already
+  did.
+
+### Other changes
+
+- Exported indicator rasters carry WOIS interchange metadata when their
+  units are known.
+
+- Respect WOIS temporal tags when aggregating seasonal time slices.
+
+- Add WOIS raster metadata reading, writing, unit normalisation and
+  indicator ID helpers.
+
 ## Rwapor 1.0.6
 
 ### NetCDF export
