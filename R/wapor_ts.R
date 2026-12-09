@@ -513,30 +513,19 @@ wapor_ts <- function(region, variable, period, identifier = NULL, unit_conversio
     }
 
     # Load raster batch with retry logic
-    r <- NULL
+    # Shared helper: retries only transient network errors, clears the VSI cache
+    # between tries and backs off with jitter. A failure becomes the sentinel below.
     err <- NULL
-    max_retries <- 3
-    for (attempt in seq_len(max_retries)) {
-      r <- tryCatch({
-        suppressWarnings(terra::rast(chunk_urls))
-      }, error = function(e) {
-        if (attempt < max_retries) {
-          if (!parallel) {
-            .wapor_inform(sprintf("Attempt %d to load raster failed. Retrying in %d seconds... (%s)",
-                          attempt, attempt * 2, e$message))
-          }
-          Sys.sleep(attempt * 2)
-          return(NULL)
-        } else {
-          return(e)
-        }
-      })
-      if (inherits(r, "error")) {
-        err <- r
-        r <- NULL
+    r <- tryCatch(
+      .wapor_retry_remote_operation(
+        function() suppressWarnings(terra::rast(chunk_urls)),
+        label = sprintf("%s batch %d load", variable, ci)
+      ),
+      error = function(e) {
+        err <<- e
+        NULL
       }
-      if (!is.null(r)) break
-    }
+    )
 
     if (is.null(r)) {
       # Return a failure sentinel row so this batch does not crash the whole call.
