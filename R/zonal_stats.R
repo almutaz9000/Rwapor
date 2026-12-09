@@ -216,7 +216,9 @@
 #' @param mask Optional raster; cells where it is 0 or `NA` do not count.
 #' @param weights Optional raster of fractions between 0 and 1, for example the
 #'   crop fraction from [wapor_harmonize_mask()]. Prefer it to a hard mask at
-#'   Level 1 and Level 2, where most pixels are mixed.
+#'   Level 1 and Level 2, where most pixels are mixed. A weight raster on a
+#'   different grid is resampled to the data grid: by block mean (`"average"`,
+#'   the exact area fraction) when it is finer than the data, otherwise bilinear.
 #' @param dissolve Merge polygons that share the same id values. Default `TRUE`.
 #' @param aoi Add one row set for the union of all zones (level 0, id `"AOI"`).
 #' @param classes Optional classified raster (integer codes, optionally with
@@ -328,7 +330,15 @@ wapor_zonal_stats <- function(x, zones, id, stats = c("mean", "area_ha", "mask_f
   z <- sf::st_transform(z, terra::crs(r))
   align <- function(a, method) terra::resample(if (inherits(a, "SpatRaster")) a else terra::rast(a), r, method = method)
   if (!is.null(mask)) mask <- align(mask, "near")
-  if (!is.null(weights)) weights <- align(weights, "bilinear")
+  if (!is.null(weights)) {
+    # Weights are fractions in [0, 1]. When the weight layer is finer than the data
+    # grid, the exact area-weighted fraction per data cell is the block mean
+    # ("average"); bilinear only samples the nearest cells. Coarser or equal weight
+    # layers keep bilinear (a no-op on an identical grid).
+    w_rast <- if (inherits(weights, "SpatRaster")) weights else terra::rast(weights)
+    finer <- isTRUE(all(terra::res(w_rast) < terra::res(r) * (1 - 1e-6)))
+    weights <- align(w_rast, if (finer) "average" else "bilinear")
+  }
   if (!is.null(weights)) {
     # Range from the first layer, read block-wise by terra rather than as one vector.
     w_range <- as.numeric(unlist(terra::global(weights[[1]], "range", na.rm = TRUE)))

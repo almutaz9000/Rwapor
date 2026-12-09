@@ -186,7 +186,9 @@ step_agg_aeti <- function(ctx) {
     )
   }
 
-  if ("agg_aeti" %in% ctx$indicators) {
+  # Monthly AETI is also needed by the per-month green/blue split and the rainfall
+  # surplus; without it those fall back to a seasonal split (or are skipped).
+  if (any(c("agg_aeti", "green_water", "blue_water", "rainfall_surplus") %in% ctx$indicators)) {
     ctx$results$monthly_aeti <- Rwapor::wapor_calc_monthly_weighted_rasters(
       x                  = ctx$stacks$aeti,
       season_weights     = ctx$season_weights,
@@ -399,24 +401,12 @@ step_etc <- function(ctx) {
         ), call. = FALSE)
         kc_profiles[[warn_key]] <- TRUE
       }
-      scale_factor <- td / (fixed_sum + 10)
-      l_ini <- max(1L, as.integer(round(cp$l_ini_days[1] * scale_factor)))
-      l_mid <- max(1L, as.integer(round(cp$l_mid_days[1] * scale_factor)))
-      l_late <- max(1L, as.integer(round(cp$l_late_days[1] * scale_factor)))
-      if (l_ini + l_mid + l_late > td) {
-        l_ini <- max(1L, as.integer(floor(td * (cp$l_ini_days[1] / fixed_sum))))
-        l_mid <- max(1L, as.integer(floor(td * (cp$l_mid_days[1] / fixed_sum))))
-        l_late <- max(0L, as.integer(td - l_ini - l_mid))
-        l_dev <- 0L
-      } else {
-        l_dev <- as.integer(td - (l_ini + l_mid + l_late))
-      }
-    } else {
-      l_ini <- as.integer(cp$l_ini_days[1])
-      l_mid <- as.integer(cp$l_mid_days[1])
-      l_late <- as.integer(cp$l_late_days[1])
-      l_dev <- as.integer(td - fixed_sum)
     }
+    st <- .wapor_kc_stage_lengths(td, cp$l_ini_days[1], cp$l_mid_days[1], cp$l_late_days[1])
+    l_ini <- st$l_ini
+    l_dev <- st$l_dev
+    l_mid <- st$l_mid
+    l_late <- st$l_late
 
     kc_daily <- Rwapor::wapor_build_kc(
       kc_ini = cp$kc_ini[1], kc_mid = cp$kc_mid[1], kc_end = cp$kc_end[1],
@@ -572,18 +562,30 @@ step_peff_green_blue <- function(ctx) {
   # seasonal totals would let one month's surplus rain offset another's irrigation.
   monthly_aeti <- ctx$results$monthly_aeti$rasters
   month_keys <- intersect(names(monthly_aeti), names(peff_res$monthly))
-  split_sum <- function(split_fn) {
+  split_sum <- function(split_fn, indicator) {
     if (length(month_keys)) {
-      Reduce(`+`, lapply(month_keys, function(k) split_fn(monthly_aeti[[k]], peff_res$monthly[[k]])))
-    } else if (!is.null(ctx$results$seasonal_aeti)) {
-      split_fn(ctx$results$seasonal_aeti$raster, peff_res$seasonal)
+      return(Reduce(`+`, lapply(month_keys, function(k) split_fn(monthly_aeti[[k]], peff_res$monthly[[k]]))))
     }
+    if (!is.null(ctx$results$seasonal_aeti)) {
+      warning(sprintf(
+        paste0("'%s' is computed by splitting SEASONAL totals because monthly AETI is ",
+               "unavailable. This lets surplus rain in one month offset irrigation need in ",
+               "another, so green water is overstated and blue water understated."),
+        indicator
+      ), call. = FALSE)
+      return(split_fn(ctx$results$seasonal_aeti$raster, peff_res$seasonal))
+    }
+    warning(sprintf(
+      "'%s' was requested but cannot be computed: neither monthly nor seasonal AETI is available.",
+      indicator
+    ), call. = FALSE)
+    NULL
   }
   if ("green_water" %in% ctx$indicators) {
-    ctx$results$green_water <- split_sum(Rwapor::wapor_calc_green_water)
+    ctx$results$green_water <- split_sum(Rwapor::wapor_calc_green_water, "green_water")
   }
   if ("blue_water" %in% ctx$indicators) {
-    ctx$results$blue_water <- split_sum(Rwapor::wapor_calc_blue_water)
+    ctx$results$blue_water <- split_sum(Rwapor::wapor_calc_blue_water, "blue_water")
   }
 
   # Rainfall surplus from gross P (not Peff): P - min(AETI, P) per month.
@@ -600,6 +602,9 @@ step_peff_green_blue <- function(ctx) {
       ctx$results$rainfall_surplus <- Reduce(`+`, lapply(month_keys_full, function(k)
         Rwapor::wapor_calc_rainfall_surplus(month_aeti_r[[k]], month_pcp_h[[k]])
       ))
+    } else {
+      warning(paste0("'rainfall_surplus' was requested but cannot be computed: no month has ",
+                     "both AETI and precipitation."), call. = FALSE)
     }
   }
   invisible(NULL)

@@ -32,7 +32,55 @@
   if (!is.finite(free_kb) || free_kb <= 0) {
     free_kb <- 4 * 1024^2
   }
-  free_kb * 1024 * 0.5 / workers
+  total <- free_kb * 1024 * 0.5
+  if (workers == 1L) {
+    return(total / workers)
+  }
+  # Each extra worker is a full R process with terra loaded (~450 MB measured,
+  # ISS-20261124-001). That fixed cost comes out of the shared allowance before
+  # it is split, so the data budget per worker shrinks as workers are added.
+  per_worker <- total / workers - .wapor_worker_baseline_bytes()
+  max(per_worker, .wapor_min_worker_budget_bytes())
+}
+
+#' Fixed memory of one parallel worker process (R + loaded packages), in bytes
+#'
+#' `options(Rwapor.worker_baseline_mb)` overrides the measured default.
+#' @keywords internal
+#' @noRd
+.wapor_worker_baseline_bytes <- function() {
+  v <- suppressWarnings(as.numeric(getOption("Rwapor.worker_baseline_mb", 450)))
+  if (length(v) != 1L || !is.finite(v) || v < 0) v <- 450
+  v * 1024^2
+}
+
+#' Smallest data budget a worker is planned with, in bytes
+#' @keywords internal
+#' @noRd
+.wapor_min_worker_budget_bytes <- function() 64 * 1024^2
+
+#' Warn when the requested workers cannot fit in free RAM
+#'
+#' Returns the total projected memory (workers x (baseline + data budget)).
+#' @keywords internal
+#' @noRd
+.wapor_check_worker_memory <- function(workers, budget_per_worker) {
+  if (workers <= 1L) return(invisible(NA_real_))
+  projected <- workers * (.wapor_worker_baseline_bytes() + budget_per_worker)
+  free_kb <- tryCatch(as.numeric(terra::free_RAM()), error = function(e) NA_real_)
+  if (is.finite(free_kb) && free_kb > 0 && projected > free_kb * 1024 * 0.9) {
+    warning(sprintf(
+      paste0("%d workers are projected to need about %s (each worker carries ~%s of R/terra ",
+             "overhead plus its data budget), but only %s of RAM is free. ",
+             "Use fewer workers, for example future::plan(multisession, workers = %d)."),
+      workers, .wapor_format_bytes(projected),
+      .wapor_format_bytes(.wapor_worker_baseline_bytes()),
+      .wapor_format_bytes(free_kb * 1024),
+      max(1L, as.integer(floor(free_kb * 1024 * 0.9 /
+        (.wapor_worker_baseline_bytes() + budget_per_worker))))
+    ), call. = FALSE)
+  }
+  invisible(projected)
 }
 
 #' Mode thresholds as fractions of the memory budget
@@ -115,6 +163,7 @@
   n_targets <- max(1L, as.integer(n_targets))
 
   budget <- .wapor_memory_budget_bytes(workers)
+  .wapor_check_worker_memory(workers, budget)
   thr <- .wapor_plan_thresholds()
 
   full_memory <- .wapor_working_set_bytes(analysis_cells, native_cells, n_layers, n_targets,

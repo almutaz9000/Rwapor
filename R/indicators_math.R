@@ -35,6 +35,25 @@ wapor_math_peff_usda <- function(p_monthly) {
   ifelse(p <= 250, p * (125 - 0.2 * p) / 125, 125 + 0.1 * p)
 }
 
+#' USDA-SCS monthly effective precipitation (raster or numeric)
+#'
+#' The single implementation used by [wapor_calc_peff()], the monthly Peff raster
+#' builder and the analysis engine: Peff = P (125 - 0.2 P) / 125 for
+#' P <= 250 mm/month, else 125 + 0.1 P (Smith 1992, CROPWAT). Numeric input is
+#' delegated to [wapor_math_peff_usda()]; the raster branch is kept equal to it by
+#' a test (`test-peff-usda.R`).
+#'
+#' @param p Monthly precipitation (mm/month): a `SpatRaster` or numeric.
+#' @return Effective precipitation of the same kind as `p`.
+#' @keywords internal
+#' @noRd
+.wapor_usda_peff <- function(p) {
+  if (inherits(p, "SpatRaster")) {
+    return(terra::ifel(p <= 250, p * (125 - 0.2 * p) / 125, 125 + 0.1 * p))
+  }
+  wapor_math_peff_usda(p)
+}
+
 #' Green water = min(AETI, Peff)
 #' @keywords internal
 #' @export

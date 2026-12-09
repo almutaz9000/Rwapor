@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/almutaz9000/Rwapor/inst/spec/run_manifest.schema.json",
+  "title": "WOIS run manifest (v1)",
+  "description": "Common run record written by both Rwapor and waporbox as run_manifest.json.",
+  "type": "object",
+  "required": ["wois_version", "producer", "producer_version", "run_id", "created_utc", "inputs", "outputs"],
+  "properties": {
+    "wois_version": { "const": "1" },
+    "producer": { "enum": ["rwapor", "waporbox"] },
+    "producer_version": { "type": "string", "minLength": 1 },
+    "run_id": { "type": "string", "minLength": 1 },
+    "created_utc": { "type": "string", "format": "date-time" },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["variable", "source"],
+        "properties": {
+          "variable": { "type": "string", "description": "WaPOR/AgERA5 code, e.g. L2-AETI-D, or a local layer name" },
+          "source": { "type": "string", "description": "gismgr | stac | gee | gcs | local | other" },
+          "period": {
+            "type": ["object", "null"],
+            "properties": { "start": { "type": "string", "format": "date" }, "end": { "type": "string", "format": "date" } }
+          },
+          "path": { "type": ["string", "null"] },
+          "sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+          "units": { "type": ["string", "null"] },
+          "temporal_unit": { "enum": ["day", "dekad", "month", "year", "season", "none", null] }
+        }
+      }
+    },
+    "outputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["indicator", "path", "units"],
+        "properties": {
+          "indicator": { "type": "string", "description": "Canonical id from indicators.yaml, or an alias resolved by the reader" },
+          "path": { "type": "string", "description": "Path relative to the manifest directory" },
+          "units": { "type": "string", "description": "Canonical unit string from units.yaml" },
+          "temporal_unit": { "enum": ["day", "dekad", "month", "year", "season", "none"] },
+          "sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" }
+        }
+      }
+    },
+    "grid": {
+      "type": ["object", "null"],
+      "properties": {
+        "crs": { "type": "string" },
+        "extent": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4, "description": "xmin, ymin, xmax, ymax in grid CRS" },
+        "resolution": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+        "nrow": { "type": "integer" },
+        "ncol": { "type": "integer" }
+      }
+    },
+    "config": {
+      "type": "object",
+      "properties": {
+        "period": { "type": "object", "properties": { "start": { "type": "string", "format": "date" }, "end": { "type": "string", "format": "date" } } },
+        "indicators": { "type": "array", "items": { "type": "string" } },
+        "crop": { "type": ["object", "string", "null"] },
+        "season_definition": { "type": ["object", "null"] },
+        "engine": { "type": "string", "description": "memory | stream | tiled" }
+      },
+      "additionalProperties": true
+    },
+    "environment": {
+      "type": "object",
+      "properties": {
+        "language": { "type": "string" },
+        "runtime_version": { "type": "string" },
+        "gdal": { "type": ["string", "null"] },
+        "platform": { "type": ["string", "null"] }
+      },
+      "additionalProperties": true
+    },
+    "legacy": {
+      "type": "object",
+      "description": "Verbatim copy of the producer's own legacy record (provenance.json or catalog.json), kept for lossless round trips.",
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": true
+}

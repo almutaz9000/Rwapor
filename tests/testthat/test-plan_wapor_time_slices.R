@@ -280,7 +280,10 @@ test_that("seasonal helper semantics use metadata rather than suffix alone", {
 
   expect_equal(resolve_output_unit_conversion("L1-AETI-D"), "dekad")
   expect_equal(resolve_output_unit_conversion("L1-AETI-D", "unit_conversion"), "dekad")
-  expect_equal(resolve_output_unit_conversion("AGERA5-ET0-D"), "none")
+  # AgERA5 -D layers are average daily rates (mm/day), exactly like WaPOR -D layers,
+  # so they are converted to per-dekad totals the same way.
+  expect_equal(resolve_output_unit_conversion("AGERA5-ET0-D"), "dekad")
+  expect_equal(resolve_output_unit_conversion("AGERA5-PF-D"), "dekad")
   expect_equal(resolve_output_unit_conversion("L3-RSM-D"), "none")
   expect_equal(resolve_output_unit_conversion("L3-AETI-M", "unit_conversion"), "none")
 
@@ -290,7 +293,9 @@ test_that("seasonal helper semantics use metadata rather than suffix alone", {
   expect_equal(get_seasonal_aggregation_rule("AGERA5-TMIN-E"), "weighted_mean")
 
   expect_equal(get_seasonal_multiplier_values("L1-AETI-D", plan), plan$overlap_days)
-  expect_equal(get_seasonal_multiplier_values("AGERA5-ET0-D", plan), plan$weight)
+  # A daily-rate layer is multiplied by the days of overlap, not by the dekad weight
+  expect_equal(get_seasonal_multiplier_values("AGERA5-ET0-D", plan), plan$overlap_days)
+  expect_equal(get_seasonal_multiplier_values("AGERA5-PF-D", plan), plan$overlap_days)
   expect_equal(
     get_seasonal_multiplier_values("L3-RSM-D", plan, aggregation_rule = "weighted_mean"),
     plan$overlap_days

@@ -334,6 +334,93 @@ test_that("calculate_conversion_factor handles leap years correctly", {
   )
 })
 
+test_that("dekad -> month extrapolates the dekad rate over the real month length", {
+  # `num_days` is the length of the SOURCE period (the dekad)
+  # 10-day dekad in a 30-day month equals the old flat factor of 3
+  expect_equal(calculate_conversion_factor("dekad", "month", 10, 30), 3)
+  # 11-day dekad in a 31-day month: 31 / 11, not 3 (3 would imply a 33-day month)
+  expect_equal(calculate_conversion_factor("dekad", "month", 11, 31), 31 / 11)
+  # 8-day dekad in a non-leap February, 9-day in a leap February
+  expect_equal(calculate_conversion_factor("dekad", "month", 8, 28), 28 / 8)
+  expect_equal(calculate_conversion_factor("dekad", "month", 9, 29), 29 / 9)
+})
+
+test_that("conversion factors are exact for every WaPOR/AgERA5 temporal level", {
+  # Daily-rate sources (-E layers, and -D layers whose unit is mm/day):
+  # num_days = days in the period the row represents.
+  expect_equal(calculate_conversion_factor("day", "dekad", 11, 31, days_in_year = 365L), 11)
+  expect_equal(calculate_conversion_factor("day", "month", 11, 31, days_in_year = 365L), 31)
+  expect_equal(calculate_conversion_factor("day", "year", 11, 31, days_in_year = 366L), 366)
+
+  # Dekad totals (num_days = dekad length)
+  expect_equal(calculate_conversion_factor("dekad", "day", 9, 29, days_in_year = 366L), 1 / 9)
+  expect_equal(calculate_conversion_factor("dekad", "year", 9, 29, days_in_year = 366L), 366 / 9)
+
+  # Monthly totals (-M layers, num_days = month length): exact recovery of the
+  # daily rate, and the mean dekad of a month (a month always has 3 dekads)
+  expect_equal(calculate_conversion_factor("month", "day", 28, 28), 1 / 28)
+  expect_equal(calculate_conversion_factor("month", "day", 31, 31), 1 / 31)
+  expect_equal(calculate_conversion_factor("month", "dekad", 31, 31), 1 / 3)
+  expect_equal(calculate_conversion_factor("month", "dekad", 28, 28), 1 / 3)
+  expect_equal(calculate_conversion_factor("month", "year", 30, 30), 12)
+
+  # Annual totals (-A layers, num_days = year length): never 1 for a dekad
+  expect_equal(calculate_conversion_factor("year", "day", 365, 31, days_in_year = 365L), 1 / 365)
+  expect_equal(calculate_conversion_factor("year", "day", 366, 31, days_in_year = 366L), 1 / 366)
+  expect_equal(calculate_conversion_factor("year", "dekad", 365, 31, days_in_year = 365L), 1 / 36)
+  expect_equal(calculate_conversion_factor("year", "month", 365, 31, days_in_year = 365L), 1 / 12)
+})
+
+test_that("converted dekads add up to the month and months add up to the year", {
+  for (yr in c(2023L, 2024L)) {
+    yr_days <- if (yr == 2024L) 366L else 365L
+    month_totals <- numeric(12)
+    for (m in 1:12) {
+      first <- as.Date(sprintf("%d-%02d-01", yr, m))
+      dim <- as.integer(lubridate::days_in_month(first))
+      dekad_days <- c(10L, 10L, dim - 20L)
+      expect_equal(sum(dekad_days), dim)
+
+      # A constant daily rate of 1: dekad totals must sum to the monthly total
+      dekad_totals <- vapply(dekad_days, function(n) {
+        calculate_conversion_factor("day", "dekad", n, dim, days_in_year = yr_days)
+      }, numeric(1))
+      month_total <- calculate_conversion_factor("day", "month", dim, dim, days_in_year = yr_days)
+      expect_equal(sum(dekad_totals), month_total, info = format(first))
+
+      # Extrapolating any single dekad's total (rate 1 -> total n) over the
+      # month recovers the month total exactly
+      for (n in dekad_days) {
+        expect_equal(
+          n * calculate_conversion_factor("dekad", "month", n, dim), dim,
+          info = paste(format(first), n)
+        )
+      }
+      month_totals[m] <- month_total
+    }
+    year_total <- calculate_conversion_factor("day", "year", yr_days, 31L, days_in_year = yr_days)
+    expect_equal(sum(month_totals), year_total, info = yr)
+  }
+})
+
+test_that("dekad -> day -> month composes to the direct dekad -> month factor", {
+  for (dim in c(28, 29, 30, 31)) {
+    for (n in c(8, 9, 10, 11)) {
+      expect_equal(
+        calculate_conversion_factor("dekad", "day", n, dim) *
+          calculate_conversion_factor("day", "month", n, dim),
+        calculate_conversion_factor("dekad", "month", n, dim)
+      )
+    }
+  }
+  # The nominal 3 dekads/month, 12 months/year and 36 dekads/year are consistent
+  expect_equal(
+    calculate_conversion_factor("year", "month", 365, 31, days_in_year = 365L) *
+      calculate_conversion_factor("month", "dekad", 31, 31),
+    calculate_conversion_factor("year", "dekad", 365, 31, days_in_year = 365L)
+  )
+})
+
 test_that("wapor_convert_units handles leap year dates correctly", {
   df <- data.frame(
     mean = c(1.0),
