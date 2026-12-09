@@ -55,7 +55,9 @@ geometry, never by averaging the finer zones.}
 
 \item{weights}{Optional raster of fractions between 0 and 1, for example the
 crop fraction from \code{\link[=wapor_harmonize_mask]{wapor_harmonize_mask()}}. Prefer it to a hard mask at
-Level 1 and Level 2, where most pixels are mixed.}
+Level 1 and Level 2, where most pixels are mixed. A weight raster on a
+different grid is resampled to the data grid: by block mean (\code{"average"},
+the exact area fraction) when it is finer than the data, otherwise bilinear.}
 
 \item{dissolve}{Merge polygons that share the same id values. Default \code{TRUE}.}
 

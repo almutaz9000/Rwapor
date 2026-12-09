@@ -652,24 +652,12 @@ wapor_build_kc_by_class <- function(crop_assignment, total_days) {
       warning(sprintf('Class %s: season length (%d days) is shorter than sum of standard stages (%d days). Proportionally scaling stage lengths.',
                       cls, as.integer(td), as.integer(sum_fixed)),
               call. = FALSE)
-      scale_factor <- td / (sum_fixed + 10)
-      l_ini <- max(1L, as.integer(round(row$l_ini_days * scale_factor)))
-      l_mid <- max(1L, as.integer(round(row$l_mid_days * scale_factor)))
-      l_late <- max(1L, as.integer(round(row$l_late_days * scale_factor)))
-      if (l_ini + l_mid + l_late > td) {
-        l_ini <- max(1L, as.integer(floor(td * (row$l_ini_days / sum_fixed))))
-        l_mid <- max(1L, as.integer(floor(td * (row$l_mid_days / sum_fixed))))
-        l_late <- max(0L, as.integer(td - l_ini - l_mid))
-        l_dev <- 0L
-      } else {
-        l_dev <- as.integer(td - (l_ini + l_mid + l_late))
-      }
-    } else {
-      l_ini <- as.integer(row$l_ini_days)
-      l_mid <- as.integer(row$l_mid_days)
-      l_late <- as.integer(row$l_late_days)
-      l_dev <- as.integer(td - sum_fixed)
     }
+    st <- .wapor_kc_stage_lengths(td, row$l_ini_days, row$l_mid_days, row$l_late_days)
+    l_ini <- st$l_ini
+    l_dev <- st$l_dev
+    l_mid <- st$l_mid
+    l_late <- st$l_late
 
     result[[cls]] <- wapor_build_kc(
       kc_ini  = row$kc_ini,

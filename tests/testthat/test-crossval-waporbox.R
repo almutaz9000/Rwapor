@@ -14,7 +14,15 @@ test_that("cross-implementation golden fixture (Rwapor <-> waporbox) matches clo
   for (rel_file in names(manifest$files)) {
     f_path <- file.path(fix_dir, rel_file)
     expect_true(file.exists(f_path), info = paste("Missing fixture file:", rel_file))
-    actual_sha <- digest::digest(file = f_path, algo = "sha256")
+    # Text fixtures are hashed with CR removed so a Windows checkout with
+    # core.autocrlf=true (CRLF in the working tree) still matches the committed
+    # LF hash; binary fixtures (.tif) are hashed byte-for-byte.
+    if (grepl("\\.(json|csv|txt|md|ya?ml)$", rel_file, ignore.case = TRUE)) {
+      bytes <- readBin(f_path, "raw", n = file.size(f_path))
+      actual_sha <- digest::digest(bytes[bytes != as.raw(13L)], algo = "sha256", serialize = FALSE)
+    } else {
+      actual_sha <- digest::digest(file = f_path, algo = "sha256")
+    }
     expect_identical(actual_sha, manifest$files[[rel_file]], info = paste("SHA-256 mismatch:", rel_file))
   }
 

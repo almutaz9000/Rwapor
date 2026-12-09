@@ -629,13 +629,7 @@ wapor_calc_monthly_precip_peff_rasters <- function(precip_stack, season_weights,
   )
 
   monthly_peff <- monthly_pcp
-  monthly_peff$rasters <- lapply(monthly_peff$rasters, function(r) {
-    terra::ifel(
-      r <= 250,
-      r * (125 - 0.2 * r) / 125,
-      125 + 0.1 * r
-    )
-  })
+  monthly_peff$rasters <- lapply(monthly_peff$rasters, .wapor_usda_peff)
   monthly_peff$summary$peff_mean_mm <- vapply(
     monthly_peff$rasters,
     function(r) wapor_masked_global_mean(r, summary_mask),
@@ -1341,7 +1335,7 @@ wapor_calc_peff <- function(monthly_rasters) {
     if (!inherits(r, "SpatRaster")) {
       stop("Each monthly layer must be a SpatRaster", call. = FALSE)
     }
-    terra::ifel(r <= 250, r * (125 - 0.2 * r) / 125, 125 + 0.1 * r)
+    .wapor_usda_peff(r)
   })
   seasonal <- monthly[[1]]
   if (length(monthly) > 1L) {

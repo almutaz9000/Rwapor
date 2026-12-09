@@ -1084,9 +1084,5 @@ wapor_run_seasonal_analysis <- function(config, crop_params, rasters, aoi_region
   }, env)
 }
 
-#' USDA SCS monthly effective precipitation
-#' @keywords internal
-#' @noRd
-.wapor_usda_peff <- function(r) {
-  terra::ifel(r <= 250, r * (125 - 0.2 * r) / 125, 125 + 0.1 * r)
-}
+# .wapor_usda_peff() (USDA-SCS monthly effective precipitation) is defined once,
+# next to wapor_math_peff_usda(), in R/indicators_math.R.

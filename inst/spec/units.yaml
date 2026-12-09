@@ -1,0 +1,58 @@
+schema_version: 1
+description: >
+  Controlled unit vocabulary for the WaPOR Output Interchange Spec (WOIS v1).
+  `UNITS` tags and manifest `units` fields must use a canonical string; readers
+  normalise any listed alias to it. Ratios use "1".
+canonical_units:
+  - id: "mm"
+    description: "Depth of water (amount, no time basis)"
+    aliases: ["millimetre", "millimeter", "mm/season", "mm/dekad_total"]
+  - id: "mm/day"
+    description: "Daily rate"
+    aliases: ["mm d-1", "mm/d", "mm per day"]
+  - id: "mm/dekad"
+    description: "Total per dekad"
+    aliases: ["mm per dekad"]
+  - id: "mm/month"
+    description: "Total per month"
+    aliases: []
+  - id: "mm/year"
+    description: "Total per year"
+    aliases: []
+  - id: "t/ha"
+    description: "Tonnes per hectare"
+    aliases: ["t ha-1", "ton/ha"]
+  - id: "kg/ha"
+    description: "Kilograms per hectare"
+    aliases: ["kg ha-1"]
+  - id: "kg/m3"
+    description: "Kilograms per cubic metre (water productivity)"
+    aliases: ["kg m-3", "kg/m^3"]
+  - id: "gC/m2"
+    description: "Grams of carbon per square metre (NPP, amount)"
+    aliases: ["gC/m2/season"]
+  - id: "gC/m2/day"
+    description: "NPP daily rate"
+    aliases: []
+  - id: "%"
+    description: "Percent"
+    aliases: ["percent"]
+  - id: "1"
+    description: "Dimensionless ratio or index"
+    aliases: ["dimensionless", "ratio", "-", ""]
+  - id: "degC"
+    description: "Degrees Celsius"
+    aliases: ["C", "celsius"]
+  - id: "K"
+    description: "Kelvin"
+    aliases: ["kelvin"]
+temporal_units: ["day", "dekad", "month", "year", "season", "none"]
+notes:
+  - >
+    A per-season amount is written as UNITS="mm" with TEMPORAL_UNIT="season".
+    The legacy string "mm/season" is accepted on read and normalised to this pair.
+  - >
+    "mm/day" with TEMPORAL_UNIT="day" is a daily rate: seasonal engines must
+    multiply by the number of days in each dekad exactly once.
+    "mm/dekad" with TEMPORAL_UNIT="dekad" is already a total: days must NOT be
+    applied again. Getting this wrong is a ~10x error.

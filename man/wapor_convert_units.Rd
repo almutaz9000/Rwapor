@@ -40,14 +40,32 @@ from one temporal unit to another. Commonly used to convert dekadal
 values to monthly or annual totals.
 }
 \details{
-Conversion factors:
+\strong{Layer time semantics.} WaPOR and AgERA5 \code{-E} (daily) and \code{-D} (dekadal)
+layers are daily rates in \code{mm/day} (a \code{-D} pixel is the \emph{average daily} value
+within the dekad), \code{-M} layers are monthly totals in \code{mm/month} and \code{-A}
+layers are annual totals in \code{mm/year}. A dekad total is therefore
+\verb{rate x number_of_days}, the dekads of a month sum to the monthly total, and
+the months of a year sum to the annual total.
+
+Conversion factors (\code{number_of_days} is the length of the \emph{source} period):
 \itemize{
-\item day -> dekad: multiply by number_of_days
-\item day -> month: multiply by days in month
-\item day -> year: multiply by 365
-\item dekad -> month: multiply by 3
-\item month -> year: multiply by 12
+\item day -> dekad: multiply by \code{number_of_days} (8-11 days)
+\item day -> month: multiply by the days in the month
+\item day -> year: multiply by 365 (366 in a leap year)
+\item dekad -> day: divide by \code{number_of_days}
+\item dekad -> month: multiply by \code{days_in_month / number_of_days}, i.e. the
+dekad's rate extrapolated over the real month length (this equals 3 only for
+a 10-day dekad in a 30-day month)
+\item dekad -> year: multiply by \code{days_in_year / number_of_days}
+\item month -> day: divide by the days in the month
+\item month -> dekad: multiply by 1/3 (a month always has three dekads)
+\item month -> year: multiply by 12 (nominal twelve equal months)
+\item year -> day: divide by 365 (366 in a leap year)
+\item year -> month: multiply by 1/12; year -> dekad: multiply by 1/36
 }
+
+\code{dekad -> month} extrapolates one dekad's rate, whereas \code{month -> dekad} gives
+the mean dekad of the month, so the two are not inverses of each other.
 }
 \examples{
 # Create sample data

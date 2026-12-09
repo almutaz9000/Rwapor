@@ -133,6 +133,27 @@ wapor_adjust_kc_climate <- function(kc_mid,
 }
 
 
+#' Daily minimum relative humidity (%) from the 12h and 15h AgERA5 layers
+#'
+#' The FAO catalog serves `AGERA5-RH*-E` in percent (0-100; real pixels over the
+#' Nile Delta in January are 41-52). Treating them as 0-1 fractions and
+#' multiplying by 100 clamps every day to 100%. Fractions (0-1) are still
+#' accepted, for older caches or user-supplied series: a series whose largest
+#' value is at most 1.5 cannot be percent, so it is scaled by 100.
+#'
+#' @param rh12,rh15 Numeric vectors of daily mean RH at 12:00 and 15:00 UTC,
+#'   in percent or as fractions, of equal length.
+#' @return Numeric vector of daily minimum RH in percent, clamped to 0-100.
+#' @keywords internal
+#' @noRd
+.wapor_agera5_rh_min_percent <- function(rh12, rh15) {
+  values <- c(rh12, rh15)
+  values <- values[is.finite(values)]
+  scale <- if (length(values) > 0L && max(values) <= 1.5) 100 else 1
+  rh_min <- pmin(rh12, rh15, na.rm = TRUE) * scale
+  pmin(100, pmax(0, rh_min))
+}
+
 #' Extract Daily Climate Time Series from AgERA5 via Rwapor
 #'
 #' Queries AgERA5 climate rasters for a specified Area of Interest (AOI) and date range
@@ -143,7 +164,8 @@ wapor_adjust_kc_climate <- function(kc_mid,
 #' @param period Character vector of date range: `c("YYYY-MM-DD", "YYYY-MM-DD")`.
 #' @param method_rh Method to derive minimum relative humidity:
 #'   * `"hourly_rh"` (default): Uses midday/afternoon AgERA5 relative humidity
-#'     (`AGERA5-RH12-E` and `AGERA5-RH15-E`, converted to percentage 0-100%).
+#'     (`AGERA5-RH12-E` and `AGERA5-RH15-E`, served in percent 0-100%; the lower of
+#'     the two is used, and 0-1 fractions are rescaled automatically).
 #'   * `"tmin_tmax"`: Approximates RHmin from daily minimum and maximum temperatures
 #'     (`AGERA5-TMIN-E` and `AGERA5-TMAX-E`) using the Tetens vapor pressure formulation.
 #'
@@ -188,7 +210,8 @@ wapor_extract_agera5_climate <- function(aoi,
 
   # 2. Minimum Relative Humidity (RHmin)
   if (method_rh == "hourly_rh") {
-    # AgERA5 relative humidity at 12:00 and 15:00 UTC (raw values are 0-1)
+    # AgERA5 relative humidity at 12:00 and 15:00 UTC. The FAO catalog serves
+    # these layers in percent (0-100); see .wapor_agera5_rh_min_percent().
     ts_rh12 <- wapor_ts(region = aoi, variable = "AGERA5-RH12-E", period = period, unit_conversion = "none")
     ts_rh15 <- wapor_ts(region = aoi, variable = "AGERA5-RH15-E", period = period, unit_conversion = "none")
 
@@ -196,8 +219,7 @@ wapor_extract_agera5_climate <- function(aoi,
     rh15_val <- if (nrow(ts_rh15) == nrow(res_df)) ts_rh15$mean else rep(NA_real_, nrow(res_df))
 
     # Daily afternoon minimum RH in percent
-    rh_min_frac <- pmin(rh12_val, rh15_val, na.rm = TRUE)
-    res_df$rh_min <- pmin(100.0, pmax(0.0, rh_min_frac * 100.0))
+    res_df$rh_min <- .wapor_agera5_rh_min_percent(rh12_val, rh15_val)
   } else {
     # Temperature-based approximation (Tetens equation)
     ts_tmin <- wapor_ts(region = aoi, variable = "AGERA5-TMIN-E", period = period)
@@ -340,21 +362,12 @@ wapor_adjust_crop_params_agera5 <- function(crop_params,
       1.0
     }
 
-    sum_fixed <- row$l_ini_days + row$l_mid_days + row$l_late_days
-
-    # Proportional stage scaling if season is short
-    if (total_days < sum_fixed) {
-      scale_factor <- total_days / (sum_fixed + 10)
-      l_ini  <- max(1L, as.integer(round(row$l_ini_days * scale_factor)))
-      l_mid  <- max(1L, as.integer(round(row$l_mid_days * scale_factor)))
-      l_late <- max(1L, as.integer(round(row$l_late_days * scale_factor)))
-      l_dev  <- max(0L, total_days - (l_ini + l_mid + l_late))
-    } else {
-      l_ini  <- as.integer(row$l_ini_days)
-      l_mid  <- as.integer(row$l_mid_days)
-      l_late <- as.integer(row$l_late_days)
-      l_dev  <- as.integer(total_days - sum_fixed)
-    }
+    # Proportional stage scaling if season is short (shared with the other Kc builders)
+    st <-.wapor_kc_stage_lengths(total_days, row$l_ini_days, row$l_mid_days, row$l_late_days)
+    l_ini  <- st$l_ini
+    l_mid  <- st$l_mid
+    l_late <- st$l_late
+    l_dev  <- st$l_dev
 
     # Growth stage boundary calendar dates
     day_ini_end <- s_start + l_ini

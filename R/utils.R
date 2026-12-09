@@ -239,13 +239,18 @@ calculate_conversion_factor <- function(source_time, target_unit, num_days, days
       target_unit,
       "day" = 1 / num_days,
       "dekad" = 1,
-      "month" = 3,
+      # Rate-preserving: a dekad is 8-11 days, so a month is days_in_month /
+      # num_days dekad-equivalents, not a flat 3.
+      "month" = days_in_month / num_days,
       "year" = yr_days / num_days,
       stop(sprintf("Unknown target unit: %s", target_unit), call. = FALSE)
     ),
     "month" = switch(
       target_unit,
       "day" = 1 / days_in_month,
+      # `num_days` is the SOURCE period length here (the month), so it cannot give
+      # the target dekad's length. A WaPOR month always has exactly three dekads,
+      # so the mean dekad of the month is one third of the monthly total.
       "dekad" = 1 / 3,
       "month" = 1,
       "year" = 12,
@@ -254,7 +259,9 @@ calculate_conversion_factor <- function(source_time, target_unit, num_days, days
     "year" = switch(
       target_unit,
       "day" = 1 / yr_days,
-      "dekad" = num_days / yr_days,
+      # A year has 36 dekads (12 months x 3); `num_days` is the source (year)
+      # length so it cannot be used for the target dekad.
+      "dekad" = 1 / 36,
       "month" = 1 / 12,
       "year" = 1,
       stop(sprintf("Unknown target unit: %s", target_unit), call. = FALSE)
@@ -490,6 +497,38 @@ get_seasonal_multiplier_values <- function(variable, plan_rows, aggregation_rule
   plan_rows$weight
 }
 
+# Files already reported as having neither WOIS tags nor units (one warning per session).
+.wapor_unitless_warned <- new.env(parent = emptyenv())
+
+# Policy for rasters with neither WOIS tags nor units: "error" (default), "warn"
+# (assume daily rates and warn once per file) or "assume_daily" (silent).
+# The legacy option rwapor.warn_unitless = FALSE maps to "assume_daily".
+.wapor_unitless_policy <- function() {
+  policy <- getOption("rwapor.unitless_policy", NULL)
+  if (is.null(policy)) {
+    legacy <- getOption("rwapor.warn_unitless", NULL)
+    policy <- if (is.null(legacy)) "error" else if (isFALSE(legacy)) "assume_daily" else "warn"
+  }
+  if (!is.character(policy) || length(policy) != 1L ||
+      !policy %in% c("error", "warn", "assume_daily")) {
+    stop("option rwapor.unitless_policy must be one of: error, warn, assume_daily",
+         call. = FALSE)
+  }
+  policy
+}
+
+#' Full length in days of the standard dekad that starts on `key`
+#'
+#' D1 and D2 are 10 days; D3 runs to the end of the month (8-11 days). `key` is
+#' the unclipped dekad start, so this is independent of any analysis window.
+#' @keywords internal
+#' @noRd
+.wapor_full_dekad_days <- function(key) {
+  key <- as.Date(key)
+  day <- as.integer(format(key, "%d"))
+  ifelse(day <= 20L, 10L, as.integer(lubridate::days_in_month(key)) - 20L)
+}
+
 #' Compute Analysis Multipliers for Time-Slice Rasters
 #'
 #' @param variable Character variable code for the loaded raster stack.
@@ -524,10 +563,57 @@ get_analysis_layer_multipliers <- function(variable, period_table, paths = NULL)
   # A file saved as mm/dekad (or /month, /year) was multiplied by
   # calculate_conversion_factor("day", unit, ...); divide it back out.
   starts <- as.Date(period_table$dekad_key)
+  warned_unitless <- FALSE
   vapply(seq_along(paths), function(i) {
+    metadata <- tryCatch(wapor_read_metadata(paths[i]), error = function(e) {
+      warning("Could not read tags for '", paths[i], "': ", conditionMessage(e),
+              call. = FALSE)
+      NULL
+    })
+    if (!is.null(metadata) && isTRUE(metadata$tagged)) {
+      file_time <- metadata$temporal_unit
+      if (identical(file_time, "day")) return(n_days[i])
+      # A dekad-total file holds the FULL dekad. When the analysis window clips this
+      # dekad (n_days < full length) only the clipped share of it may contribute,
+      # because the season weight is expressed against the clipped length.
+      if (identical(file_time, "dekad")) return(n_days[i] / .wapor_full_dekad_days(starts[i]))
+      if (!is.null(file_time) && file_time %in% c("season", "none")) {
+        stop("Raster '", paths[i], "' has temporal unit '", file_time,
+             "', which is not a valid time-slice input.", call. = FALSE)
+      }
+      if (!is.null(file_time) && file_time %in% c("month", "year")) {
+        saved_factor <- calculate_conversion_factor(
+          "day", file_time, n_days[i], lubridate::days_in_month(starts[i]),
+          days_in_year = if (lubridate::leap_year(starts[i])) 366L else 365L
+        )
+        return(n_days[i] / saved_factor)
+      }
+    }
     file_units <- tryCatch(terra::units(terra::rast(paths[i]))[1], error = function(e) NA_character_)
+    if (!is.null(metadata) && !isTRUE(metadata$tagged) &&
+        (is.na(file_units) || !nzchar(file_units)) && !warned_unitless) {
+      policy <- .wapor_unitless_policy()
+      if (identical(policy, "error")) {
+        stop("No WOIS tags or units for '", paths[i], "'. Daily rates cannot be ",
+             "assumed safely: per-dekad totals would be about 10x too high if the ",
+             "raster is not mm/day. Tag the file with wapor_write_wois_tags(), set ",
+             "terra::units(), or opt in with ",
+             "options(rwapor.unitless_policy = \"assume_daily\").", call. = FALSE)
+      }
+      if (identical(policy, "warn")) {
+        path_key <- normalizePath(paths[i], winslash = "/", mustWork = FALSE)
+        # Warn once per file per R session: the same unitless input is re-read many times.
+        if (!isTRUE(.wapor_unitless_warned[[path_key]])) {
+          warning("No tags or units for '", paths[i], "'; daily rates are assumed. ",
+                  "Per-dekad totals would be about 10x too high.", call. = FALSE)
+          assign(path_key, TRUE, envir = .wapor_unitless_warned)
+        }
+        warned_unitless <<- TRUE
+      }
+    }
     file_time <- extract_temporal_unit(file_units)
     if (is.null(file_time) || identical(file_time, "day")) return(n_days[i])
+    if (identical(file_time, "dekad")) return(n_days[i] / .wapor_full_dekad_days(starts[i]))
     saved_factor <- calculate_conversion_factor(
       "day", file_time, n_days[i], lubridate::days_in_month(starts[i]),
       days_in_year = if (lubridate::leap_year(starts[i])) 366L else 365L

@@ -83,6 +83,8 @@ make_fixture <- function(root, n, n_dekads, seed = 1) {
     dir.create(d, showWarnings = FALSE)
     for (i in seq_along(dk)) {
       r <- terra::init(grid, fun = function(k) stats::runif(k, 1, 6))
+      # Daily-rate layers must carry units: the package no longer assumes mm/day.
+      terra::units(r) <- "mm/day"
       terra::writeRaster(r, file.path(d, sprintf("WAPOR-3.%s.%s.tif", var, format(dk[i]))),
                          overwrite = TRUE, gdal = c("TILED=YES", "COMPRESS=LZW"))
     }

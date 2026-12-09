@@ -104,7 +104,8 @@ test_that("dual map module attaches sync cleanly and guards state without thrash
   expect_false(wapor_dual_map_ready(NULL, 4))
   expect_false(wapor_dual_map_ready(3, NA))
 
-  src_path <- testthat::test_path("..", "..", "inst", "shiny", "mod_dual_map.R")
+  src_path <- system.file("shiny", "mod_dual_map.R", package = "Rwapor")
+  if (!nzchar(src_path)) src_path <- testthat::test_path("..", "..", "inst", "shiny", "mod_dual_map.R")
   src <- paste(readLines(src_path), collapse = "\n")
   expect_match(src, "wapor_dual_map_can_sync")
   expect_match(src, "map_left_zoom")
@@ -116,7 +117,8 @@ test_that("dual map module attaches sync cleanly and guards state without thrash
 })
 
 test_that("visualisation module lists with the helper and does not blank the map first", {
-  src_path <- testthat::test_path("..", "..", "inst", "shiny", "mod_visualisation.R")
+  src_path <- system.file("shiny", "mod_visualisation.R", package = "Rwapor")
+  if (!nzchar(src_path)) src_path <- testthat::test_path("..", "..", "inst", "shiny", "mod_visualisation.R")
   src <- paste(readLines(src_path), collapse = "\n")
   expect_match(src, "wapor_visualisation_raster_choices")
   expect_match(src, "wapor_vis_overlay_ready")

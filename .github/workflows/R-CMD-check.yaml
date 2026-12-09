@@ -60,7 +60,7 @@ jobs:
       - uses: r-lib/actions/check-r-package@v2
         with:
           upload-snapshots: true
-          error-on: '"error"'
+          error-on: '"warning"'
 
   lint:
     runs-on: ubuntu-latest

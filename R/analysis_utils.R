@@ -666,6 +666,21 @@ wapor_filter_canonical_export_names <- function(names) {
   names[!wapor_canonical_export_is_kc(names)]
 }
 
+.wapor_export_indicator_ids <- c(
+  seasonal_aeti = "agg_aeti", seasonal_ret = "agg_ret", seasonal_pcp = "agg_pcp",
+  seasonal_peff = "agg_peff", seasonal_npp = "agg_npp", seasonal_transpiration = "agg_t",
+  beneficial_fraction = "beneficial_fraction", green_water = "green_water",
+  blue_water = "blue_water", et_rain = "et_rain", rainfall_surplus = "rainfall_surplus",
+  yield_raster_t_ha = "yield_npp", cwp = "cwp_bwp", bwp = "cwp_bwp",
+  seasonal_nir = "nir", nbwp = "nbwp", seasonal_biomass_kg_ha = "agg_biomass_kg",
+  seasonal_biomass_t_ha = "agg_biomass_t", adequacy_etc = "adequacy_etc",
+  adequacy_p95 = "adequacy_p95", seasonal_etc = "etc", etc_class = "etc",
+  monthly_aeti = "agg_aeti", monthly_ret = "agg_ret", monthly_pcp = "agg_pcp",
+  monthly_peff = "agg_peff", monthly_npp = "agg_npp", monthly_t = "agg_t",
+  monthly_etc = "etc", monthly_green_water = "green_water", monthly_blue_water = "blue_water",
+  monthly_nir = "nir"
+)
+
 #' Export Analysis Outputs to Structured Folders
 #'
 #' @param results List of analysis results from `wapor_run_seasonal_analysis()`.
@@ -707,6 +722,28 @@ wapor_export_analysis_outputs <- function(results, folder, indicators = characte
     if (!is.null(units) && nzchar(units)) {
       r <- terra::deepcopy(r)
       terra::units(r) <- rep(as.character(units), terra::nlyr(r))
+    }
+    key <- sub("_[0-9]{4}_[0-9]{2}$", "", suffix)
+    if (startsWith(key, "etc_class_")) key <- "etc_class"
+    id <- unname(.wapor_export_indicator_ids[key])
+    temporal_unit <- if (startsWith(suffix, "monthly_")) "month" else "season"
+    norm <- if (!is.null(units) && length(units) == 1L && !is.na(units) &&
+                nzchar(units)) {
+      tryCatch(wapor_normalise_units(units, temporal_unit), error = function(e) NULL)
+    } else NULL
+    if (length(id) == 1L && !is.na(id) && !is.null(norm)) {
+      r <- tryCatch({
+        tagged <- wapor_write_wois_tags(
+          terra::deepcopy(r), content = "indicator", indicator = id,
+          units = norm$units, temporal_unit = temporal_unit
+        )
+        terra::units(tagged) <- rep(as.character(units), terra::nlyr(tagged))
+        tagged
+      }, error = function(e) {
+        warning(sprintf("Could not stamp WOIS tags for suffix '%s': %s", suffix,
+                        conditionMessage(e)), call. = FALSE)
+        r
+      })
     }
     path <- file.path(out_dir, paste0(prefix, "_", suffix, ".tif"))
     if (isTRUE(cog) && exists("wapor_write_cog", mode = "function")) {

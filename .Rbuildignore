@@ -87,3 +87,5 @@
 ^\.streamlit$
 ^Screenshot.*\.png$
 ^\.mailmap$
+^IMPROVEMENT_PLAN\.md$
+^scripts$

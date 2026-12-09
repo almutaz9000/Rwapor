@@ -145,24 +145,12 @@
         ), call. = FALSE)
         cache[[warn_key]] <- TRUE
       }
-      scale_factor <- td / (fixed_sum + 10)
-      l_ini <- max(1L, as.integer(round(cp$l_ini_days[1] * scale_factor)))
-      l_mid <- max(1L, as.integer(round(cp$l_mid_days[1] * scale_factor)))
-      l_late <- max(1L, as.integer(round(cp$l_late_days[1] * scale_factor)))
-      if (l_ini + l_mid + l_late > td) {
-        l_ini <- max(1L, as.integer(floor(td * (cp$l_ini_days[1] / fixed_sum))))
-        l_mid <- max(1L, as.integer(floor(td * (cp$l_mid_days[1] / fixed_sum))))
-        l_late <- max(0L, as.integer(td - l_ini - l_mid))
-        l_dev <- 0L
-      } else {
-        l_dev <- as.integer(td - (l_ini + l_mid + l_late))
-      }
-    } else {
-      l_ini <- as.integer(cp$l_ini_days[1])
-      l_mid <- as.integer(cp$l_mid_days[1])
-      l_late <- as.integer(cp$l_late_days[1])
-      l_dev <- as.integer(td - fixed_sum)
     }
+    st <- .wapor_kc_stage_lengths(td, cp$l_ini_days[1], cp$l_mid_days[1], cp$l_late_days[1])
+    l_ini <- st$l_ini
+    l_dev <- st$l_dev
+    l_mid <- st$l_mid
+    l_late <- st$l_late
     ck <- paste(profiles$class_value[k], profiles$start_jd[k], td, l_ini, l_dev, l_mid, l_late, sep = "_")
     if (is.null(cache[[ck]])) {
       kc_daily <- wapor_build_kc(

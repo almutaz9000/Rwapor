@@ -19,7 +19,8 @@ or path to vector file).}
 \item{method_rh}{Method to derive minimum relative humidity:
 \itemize{
 \item \code{"hourly_rh"} (default): Uses midday/afternoon AgERA5 relative humidity
-(\code{AGERA5-RH12-E} and \code{AGERA5-RH15-E}, converted to percentage 0-100\%).
+(\code{AGERA5-RH12-E} and \code{AGERA5-RH15-E}, served in percent 0-100\%; the lower of
+the two is used, and 0-1 fractions are rescaled automatically).
 \item \code{"tmin_tmax"}: Approximates RHmin from daily minimum and maximum temperatures
 (\code{AGERA5-TMIN-E} and \code{AGERA5-TMAX-E}) using the Tetens vapor pressure formulation.
 }}
