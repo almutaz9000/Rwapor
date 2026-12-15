@@ -649,6 +649,19 @@ get_seasonal_output_units <- function(variable, aggregation_rule = get_seasonal_
   result_units
 }
 
+# Base-R date helpers. lubridate::ymd() costs about 5 ms per call, which made
+# wapor_date_info() take ~35 ms per URL (35 s for a 1000-layer series).
+.wapor_ymd <- function(x) as.Date(x, format = "%Y-%m-%d", tz = "UTC")
+
+.wapor_days_in_month <- function(date_string) {
+  d <- .wapor_ymd(date_string)
+  if (is.na(d)) return(NA_integer_)
+  first <- as.Date(format(d, "%Y-%m-01"), tz = "UTC")
+  nxt <- seq(first, by = "month", length.out = 2L)[2L]
+  as.integer(format(nxt - 1L, "%d"))
+}
+
+
 #' Extract Date Information from URL
 #'
 #' Parses WaPOR or AgERA5 raster filenames to extract date information
@@ -752,8 +765,7 @@ wapor_date_info <- function(url, tres) {
       end_date <- paste(year_str, month_str, "20", sep = "-")
     } else {
       # Third dekad ends on last day of month
-      date_obj <- lubridate::ymd(start_date)
-      end_day <- lubridate::days_in_month(date_obj)
+      end_day <- .wapor_days_in_month(start_date)
       end_date <- paste(year_str, month_str, end_day, sep = "-")
     }
 
@@ -765,8 +777,7 @@ wapor_date_info <- function(url, tres) {
     year_str <- parts[1]
     month_str <- parts[2]
     start_date <- paste(year_str, month_str, "01", sep = "-")
-    date_obj <- lubridate::ymd(start_date)
-    end_date <- paste(year_str, month_str, lubridate::days_in_month(date_obj), sep = "-")
+    end_date <- paste(year_str, month_str, .wapor_days_in_month(start_date), sep = "-")
 
   } else if (tres == "A") {
     # Annual format: YYYY (e.g., 2018)
@@ -787,14 +798,10 @@ wapor_date_info <- function(url, tres) {
   }
 
   # Validate parsed dates
-  tryCatch({
-    start_dt <- lubridate::ymd(start_date)
-    end_dt <- lubridate::ymd(end_date)
-  }, error = function(e) {
-    stop(sprintf("Failed to parse date from URL '%s': invalid date components", url), call. = FALSE)
-  })
+  start_dt <- .wapor_ymd(start_date)
+  end_dt <- .wapor_ymd(end_date)
 
-  ndays <- as.numeric(difftime(lubridate::ymd(end_date), lubridate::ymd(start_date), units = "days")) + 1
+  ndays <- as.numeric(difftime(end_dt, start_dt, units = "days")) + 1
 
   return(list(
     start_date = start_date,
