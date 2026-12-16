@@ -7,7 +7,7 @@
 ## Citation
 
 Source:
-[`inst/CITATION`](https://github.com/almutaz9000/Rwapor/blob/version-1.0.6/inst/CITATION)
+[`inst/CITATION`](https://github.com/almutaz9000/Rwapor/blob/version-1.0.7/inst/CITATION)
 
 Mohammed, A. (2026). Rwapor: Download and Process WaPOR and AgERA5 Data.
 R package version 1.0.6. https://github.com/almutaz9000/Rwapor
